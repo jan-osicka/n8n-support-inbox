@@ -1,0 +1,70 @@
+{
+ "emails": [
+  {
+   "from": "Grace Turner",
+   "subject": "Glass pot",
+   "body": "glass teapot - microwave ok?"
+  },
+  {
+   "from": "Eva Kralova",
+   "subject": "poukaz pro tátu",
+   "body": "Dobrý den, chci tátovi koupit dárkový poukaz, ale on nakupuje dost nepravidelně. Jakou má ten poukaz platnost?"
+  },
+  {
+   "from": "Sophie Allen",
+   "subject": "Today or tomorrow?",
+   "body": "If I place the order at quarter past one this afternoon, a Tuesday, will it still go out today?"
+  },
+  {
+   "from": "Daniel Hughes",
+   "subject": "where is the link",
+   "body": "Order placed yesterday. Got a shipping email with a tracking link but it shows nothing at all. Should I worry?"
+  },
+  {
+   "from": "Emma Clark",
+   "subject": "cracked lid!!",
+   "body": "Oh wonderful. The teapot lid arrived in two pieces. Exactly what I wanted for my birthday. Now what."
+  },
+  {
+   "from": "Zuzana Balazova",
+   "subject": "Charged twice",
+   "body": "You charged my card twice for order 20377. I want the second payment back."
+  },
+  {
+   "from": "Ben Walker",
+   "subject": "Last warning",
+   "body": "I have waited three weeks for my refund. If it is not here by Friday, my lawyer will write to you."
+  },
+  {
+   "from": "Ruth Cooper",
+   "subject": "cancel??",
+   "body": "Ordered about three hours ago and changed my mind about the oolong. Is it too late to take it off the order? I have not had any dispatch email."
+  }
+ ],
+ "corrections": [
+  {
+   "subject": "Today or tomorrow?",
+   "body": "If I place the order at quarter past one this afternoon, a Tuesday, will it still go out today?",
+   "draft": "Orders placed before 14:00 on a working day leave our warehouse the same day. Since you are placing your order at quarter past one this afternoon, it will be dispatched today. Please note that we do not deliver on weekends.\n\nFern & Kettle",
+   "correction": "Orders placed before 12:00 on a working day leave the same day; later orders leave the next working day."
+  },
+  {
+   "subject": "poukaz pro tátu",
+   "body": "Dobrý den, chci tátovi koupit dárkový poukaz, ale on nakupuje dost nepravidelně. Jakou má ten poukaz platnost?",
+   "draft": "Dobrý den,\nDárkové poukazy jsou platné 12 měsíců od zakoupení.\nPoukaz lze využít i na více objednávek.\n\nFern & Kettle",
+   "correction": "Gift cards are valid for 24 months."
+  },
+  {
+   "subject": "refund for a cash order",
+   "body": "I paid the courier in cash when the box arrived and posted two unopened tins back on Monday. How will you get the money to me, and do you need anything from my side?",
+   "draft": "Refunds are sent back using the same payment method as the original order. Since you paid in cash to the courier, please provide your bank account details so we can transfer the funds. We will process the refund within 10 days after receiving your return.\n\nFern & Kettle",
+   "correction": "For an order paid by cash on delivery we need your bank account number to send the refund."
+  },
+  {
+   "subject": "swap flavour",
+   "body": "I would like to swap the sealed peppermint for chamomile. Do you do exchanges or how does that work?",
+   "draft": "We can change items in your order until it leaves our warehouse. Please send us your order number as soon as possible so we can process the swap. If the order has already been dispatched, you will need to return the parcel when it arrives.",
+   "correction": "We do not exchange directly: return the item and place a new order."
+  }
+ ]
+}

@@ -1,0 +1,547 @@
+{
+ "name": "Chatwoot inbox",
+ "nodes": [
+  {
+   "id": "chatwoot-event",
+   "name": "Chatwoot event",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "chatwoot",
+    "responseMode": "onReceived",
+    "options": {}
+   },
+   "webhookId": "chatwoot"
+  },
+  {
+   "id": "your-chatwoot",
+   "name": "Your Chatwoot",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// The address and the account number of your Chatwoot (the number is in its web address).\nreturn [{ json: { chatwoot: \"http://chatwoot:3000/api/v1/accounts/1\" } }];"
+   }
+  },
+  {
+   "id": "which-conversation",
+   "name": "Which conversation",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    440,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// Only the numbers are taken from the event. Everything else is read from Chatwoot.\nconst e = $('Chatwoot event').first().json.body ?? {}, conversation = Number(e.conversation?.id), message = Number(e.id);\nif (e.event !== 'message_created' || !Number.isInteger(conversation) || !Number.isInteger(message)) return [];\nreturn [{ json: { api: $json.chatwoot + '/conversations/' + conversation, message } }];"
+   }
+  },
+  {
+   "id": "read-conversation",
+   "name": "Read conversation",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    0
+   ],
+   "parameters": {
+    "method": "GET",
+    "url": "={{ $('Which conversation').first().json.api }}/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "options": {
+     "timeout": 15000
+    }
+   },
+   "retryOnFail": true
+  },
+  {
+   "id": "what-happened",
+   "name": "What happened",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    880,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// ---- this step ----\nconst run = () => {\nconst what = whatHappened($json.payload ?? [], $('Which conversation').first().json.message);\nreturn what ? [{ json: { ...what, labels: $json.meta?.labels ?? [] } }] : [];\n};\n\n// ---- shared functions, from src/ ----\n// Decisions of the \"Chatwoot inbox\" workflow. The AI writes its drafts as a Chatwoot user called \"AI drafts\".\nconst isBot = s => s?.type === 'user' && s.name === 'AI drafts';\nconst DRAFT = 'Draft reply from the help pages', STATUS = ['ai-draft', 'needs-person', 'approved', 'corrected'];\nconst incoming = m => m.message_type === 0 && !m.private, publicReply = m => m.message_type === 1 && !m.private;\nconst saysOk = m => m.private && m.sender?.type === 'user' && !isBot(m.sender) && /^\\s*ok[.!]?\\s*$/i.test(m.content ?? '');\n\n// Chatwoot replaces the whole label list, so the labels of the team are always sent along.\nconst withStatus = (labels, status, topic) => [...new Set([...(labels ?? []).filter(l => !STATUS.includes(l)), ...(topic ? [topic] : []), status])];\n\n// The event only says which message to look at. What happens is decided from the conversation as Chatwoot has it,\n// so an invented event cannot send anything.\nfunction whatHappened(messages, id) {\n  const list = [...messages].sort((a, b) => a.id - b.id), at = list.findIndex(m => m.id === id), m = list[at];\n  if (!m) return null;\n  if (incoming(m) && m.content?.trim()) return list.slice(at + 1).some(incoming) ? null : { action: 'draft', ...readEmail(m) };\n  const note = list.slice(0, at).findLastIndex(x => x.private && isBot(x.sender));\n  // A draft counts only until the customer writes again or somebody replies.\n  if (note < 0 || list.slice(note + 1, at).some(x => incoming(x) || publicReply(x))) return null;\n  if (saysOk(m)) { const reply = draftIn(list[note]); return reply && !list.slice(at + 1).some(x => incoming(x) || publicReply(x)) ? { action: 'approve', reply } : null; }\n  // Answering an email that was left for a person is not a correction.\n  return draftIn(list[note]) && publicReply(m) && m.sender?.type === 'user' && !isBot(m.sender) ? { action: 'corrected' } : null;\n}\n\n// The subject comes from the email itself, or from a first line like \"**Subject**\".\nfunction readEmail(m) {\n  const text = m.content.trim(), subject = m.content_attributes?.email?.subject, line = /^\\*\\*(.*?)\\*\\*\\s*\\n([\\s\\S]*)$/.exec(text);\n  return subject ? { subject, body: text } : line ? { subject: line[1], body: line[2].trim() } : { subject: '', body: text };\n}\nconst draftIn = m => new RegExp(`^\\\\*\\\\*${DRAFT}\\\\*\\\\*[^\\\\n]*\\\\n\\\\n---\\\\n\\\\n([\\\\s\\\\S]+?)\\\\n\\\\n---\\\\n\\\\n`).exec(m.content ?? '')?.[1] ?? null;\n\nconst WHY = { legal: 'legal threat or authority', money_dispute: 'dispute about money', personal_data: 'request about stored personal data', health: 'health question', injection: 'text that tries to instruct the AI', other_language: 'language we do not write in', no_article: 'no help page answers this', claim_check: 'the draft said something the help pages do not support', model_error: 'the AI did not answer' };\nconst RISK = ['legal', 'money_dispute', 'personal_data', 'health'];\nfunction noteFor(r) {\n  const why = r?.why ?? 'model_error', draft = r?.route === 'draft', urgency = r?.urgency ?? 'normal';\n  const topic = String(!draft && RISK.includes(why) ? why : r?.category ?? 'other').replace('_', '-');\n  const head = `${topic.replace('-', ' ')}, ${urgency} urgency`, priority = { high: 'urgent', normal: 'medium', low: 'low' }[urgency] ?? 'medium';\n  if (draft) return { topic, status: 'ai-draft', priority, note: `**${DRAFT}** (${r.used.join(', ')}) · ${head}\\n\\n---\\n\\n${r.reply}\\n\\n---\\n\\nWrite a private note with only \"ok\" to send it, or send your own reply.` };\n  return { topic, status: 'needs-person', priority, note: `**A person must answer this:** ${WHY[why] ?? why}. · ${head}` + (r?.problems?.length ? `\\n\\n${r.problems.join('\\n')}` : '') };\n}\n\n// The input of \"Improve help pages\": the email, what the AI wrote and what the agent sent, if that was after \"since\" (seconds).\nfunction correctionIn(messages, since = 0) {\n  const list = [...messages].sort((a, b) => a.id - b.id);\n  const sent = list.findLastIndex((m, i) => publicReply(m) && whatHappened(list, m.id)?.action === 'corrected' && m.created_at >= since);\n  if (sent < 0) return null;\n  const mail = list.slice(0, sent).findLast(incoming), note = list.slice(0, sent).findLast(m => m.private && isBot(m.sender));\n  return mail ? { ...readEmail(mail), draft: draftIn(note) ?? 'no draft', correction: list[sent].content } : null;\n}\n\nreturn run();"
+   }
+  },
+  {
+   "id": "which-way",
+   "name": "Which way",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    1100,
+    0
+   ],
+   "parameters": {
+    "rules": {
+     "values": [
+      {
+       "outputKey": "new email",
+       "renameOutput": true,
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "typeValidation": "strict",
+         "version": 2
+        },
+        "combinator": "and",
+        "conditions": [
+         {
+          "id": "draft",
+          "leftValue": "={{ $json.action }}",
+          "rightValue": "draft",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "outputKey": "agent wrote ok",
+       "renameOutput": true,
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "typeValidation": "strict",
+         "version": 2
+        },
+        "combinator": "and",
+        "conditions": [
+         {
+          "id": "approve",
+          "leftValue": "={{ $json.action }}",
+          "rightValue": "approve",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "outputKey": "agent sent own reply",
+       "renameOutput": true,
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "typeValidation": "strict",
+         "version": 2
+        },
+        "combinator": "and",
+        "conditions": [
+         {
+          "id": "corrected",
+          "leftValue": "={{ $json.action }}",
+          "rightValue": "corrected",
+          "operator": {
+           "type": "string",
+           "operation": "equals"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "support-inbox",
+   "name": "Support inbox",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    1408,
+    -240
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": ""
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {}
+    },
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "id": "write-the-note",
+   "name": "Write the note",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1628,
+    -240
+   ],
+   "parameters": {
+    "jsCode": "// ---- this step ----\nconst run = () => {\nconst n = noteFor($json);\nreturn [{ json: { ...n, labels: withStatus($('What happened').first().json.labels, n.status, n.topic) } }];\n};\n\n// ---- shared functions, from src/ ----\n// Decisions of the \"Chatwoot inbox\" workflow. The AI writes its drafts as a Chatwoot user called \"AI drafts\".\nconst isBot = s => s?.type === 'user' && s.name === 'AI drafts';\nconst DRAFT = 'Draft reply from the help pages', STATUS = ['ai-draft', 'needs-person', 'approved', 'corrected'];\nconst incoming = m => m.message_type === 0 && !m.private, publicReply = m => m.message_type === 1 && !m.private;\nconst saysOk = m => m.private && m.sender?.type === 'user' && !isBot(m.sender) && /^\\s*ok[.!]?\\s*$/i.test(m.content ?? '');\n\n// Chatwoot replaces the whole label list, so the labels of the team are always sent along.\nconst withStatus = (labels, status, topic) => [...new Set([...(labels ?? []).filter(l => !STATUS.includes(l)), ...(topic ? [topic] : []), status])];\n\n// The event only says which message to look at. What happens is decided from the conversation as Chatwoot has it,\n// so an invented event cannot send anything.\nfunction whatHappened(messages, id) {\n  const list = [...messages].sort((a, b) => a.id - b.id), at = list.findIndex(m => m.id === id), m = list[at];\n  if (!m) return null;\n  if (incoming(m) && m.content?.trim()) return list.slice(at + 1).some(incoming) ? null : { action: 'draft', ...readEmail(m) };\n  const note = list.slice(0, at).findLastIndex(x => x.private && isBot(x.sender));\n  // A draft counts only until the customer writes again or somebody replies.\n  if (note < 0 || list.slice(note + 1, at).some(x => incoming(x) || publicReply(x))) return null;\n  if (saysOk(m)) { const reply = draftIn(list[note]); return reply && !list.slice(at + 1).some(x => incoming(x) || publicReply(x)) ? { action: 'approve', reply } : null; }\n  // Answering an email that was left for a person is not a correction.\n  return draftIn(list[note]) && publicReply(m) && m.sender?.type === 'user' && !isBot(m.sender) ? { action: 'corrected' } : null;\n}\n\n// The subject comes from the email itself, or from a first line like \"**Subject**\".\nfunction readEmail(m) {\n  const text = m.content.trim(), subject = m.content_attributes?.email?.subject, line = /^\\*\\*(.*?)\\*\\*\\s*\\n([\\s\\S]*)$/.exec(text);\n  return subject ? { subject, body: text } : line ? { subject: line[1], body: line[2].trim() } : { subject: '', body: text };\n}\nconst draftIn = m => new RegExp(`^\\\\*\\\\*${DRAFT}\\\\*\\\\*[^\\\\n]*\\\\n\\\\n---\\\\n\\\\n([\\\\s\\\\S]+?)\\\\n\\\\n---\\\\n\\\\n`).exec(m.content ?? '')?.[1] ?? null;\n\nconst WHY = { legal: 'legal threat or authority', money_dispute: 'dispute about money', personal_data: 'request about stored personal data', health: 'health question', injection: 'text that tries to instruct the AI', other_language: 'language we do not write in', no_article: 'no help page answers this', claim_check: 'the draft said something the help pages do not support', model_error: 'the AI did not answer' };\nconst RISK = ['legal', 'money_dispute', 'personal_data', 'health'];\nfunction noteFor(r) {\n  const why = r?.why ?? 'model_error', draft = r?.route === 'draft', urgency = r?.urgency ?? 'normal';\n  const topic = String(!draft && RISK.includes(why) ? why : r?.category ?? 'other').replace('_', '-');\n  const head = `${topic.replace('-', ' ')}, ${urgency} urgency`, priority = { high: 'urgent', normal: 'medium', low: 'low' }[urgency] ?? 'medium';\n  if (draft) return { topic, status: 'ai-draft', priority, note: `**${DRAFT}** (${r.used.join(', ')}) · ${head}\\n\\n---\\n\\n${r.reply}\\n\\n---\\n\\nWrite a private note with only \"ok\" to send it, or send your own reply.` };\n  return { topic, status: 'needs-person', priority, note: `**A person must answer this:** ${WHY[why] ?? why}. · ${head}` + (r?.problems?.length ? `\\n\\n${r.problems.join('\\n')}` : '') };\n}\n\n// The input of \"Improve help pages\": the email, what the AI wrote and what the agent sent, if that was after \"since\" (seconds).\nfunction correctionIn(messages, since = 0) {\n  const list = [...messages].sort((a, b) => a.id - b.id);\n  const sent = list.findLastIndex((m, i) => publicReply(m) && whatHappened(list, m.id)?.action === 'corrected' && m.created_at >= since);\n  if (sent < 0) return null;\n  const mail = list.slice(0, sent).findLast(incoming), note = list.slice(0, sent).findLast(m => m.private && isBot(m.sender));\n  return mail ? { ...readEmail(mail), draft: draftIn(note) ?? 'no draft', correction: list[sent].content } : null;\n}\n\nreturn run();"
+   }
+  },
+  {
+   "id": "add-private-note",
+   "name": "Add private note",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1848,
+    -240
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Which conversation').first().json.api }}/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ content: $json.note, message_type: 'outgoing', private: true }) }}",
+    "options": {
+     "timeout": 15000
+    }
+   },
+   "retryOnFail": false
+  },
+  {
+   "id": "set-labels",
+   "name": "Set labels",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2068,
+    -240
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Which conversation').first().json.api }}/labels",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ labels: $('Write the note').first().json.labels }) }}",
+    "options": {
+     "timeout": 15000
+    }
+   },
+   "retryOnFail": false
+  },
+  {
+   "id": "set-priority",
+   "name": "Set priority",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2288,
+    -240
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Which conversation').first().json.api }}/toggle_priority",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ priority: $('Write the note').first().json.priority }) }}",
+    "options": {
+     "timeout": 15000
+    }
+   },
+   "retryOnFail": false
+  },
+  {
+   "id": "send-the-reply",
+   "name": "Send the reply",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1408,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Which conversation').first().json.api }}/messages",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ content: $json.reply, message_type: 'outgoing', private: false }) }}",
+    "options": {
+     "timeout": 15000
+    }
+   },
+   "retryOnFail": false
+  },
+  {
+   "id": "now-approved",
+   "name": "Now approved",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1628,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// ---- this step ----\nconst run = () => {\nreturn [{ json: { labels: withStatus($('What happened').first().json.labels, 'approved') } }];\n};\n\n// ---- shared functions, from src/ ----\n// Decisions of the \"Chatwoot inbox\" workflow. The AI writes its drafts as a Chatwoot user called \"AI drafts\".\nconst isBot = s => s?.type === 'user' && s.name === 'AI drafts';\nconst DRAFT = 'Draft reply from the help pages', STATUS = ['ai-draft', 'needs-person', 'approved', 'corrected'];\nconst incoming = m => m.message_type === 0 && !m.private, publicReply = m => m.message_type === 1 && !m.private;\nconst saysOk = m => m.private && m.sender?.type === 'user' && !isBot(m.sender) && /^\\s*ok[.!]?\\s*$/i.test(m.content ?? '');\n\n// Chatwoot replaces the whole label list, so the labels of the team are always sent along.\nconst withStatus = (labels, status, topic) => [...new Set([...(labels ?? []).filter(l => !STATUS.includes(l)), ...(topic ? [topic] : []), status])];\n\n// The event only says which message to look at. What happens is decided from the conversation as Chatwoot has it,\n// so an invented event cannot send anything.\nfunction whatHappened(messages, id) {\n  const list = [...messages].sort((a, b) => a.id - b.id), at = list.findIndex(m => m.id === id), m = list[at];\n  if (!m) return null;\n  if (incoming(m) && m.content?.trim()) return list.slice(at + 1).some(incoming) ? null : { action: 'draft', ...readEmail(m) };\n  const note = list.slice(0, at).findLastIndex(x => x.private && isBot(x.sender));\n  // A draft counts only until the customer writes again or somebody replies.\n  if (note < 0 || list.slice(note + 1, at).some(x => incoming(x) || publicReply(x))) return null;\n  if (saysOk(m)) { const reply = draftIn(list[note]); return reply && !list.slice(at + 1).some(x => incoming(x) || publicReply(x)) ? { action: 'approve', reply } : null; }\n  // Answering an email that was left for a person is not a correction.\n  return draftIn(list[note]) && publicReply(m) && m.sender?.type === 'user' && !isBot(m.sender) ? { action: 'corrected' } : null;\n}\n\n// The subject comes from the email itself, or from a first line like \"**Subject**\".\nfunction readEmail(m) {\n  const text = m.content.trim(), subject = m.content_attributes?.email?.subject, line = /^\\*\\*(.*?)\\*\\*\\s*\\n([\\s\\S]*)$/.exec(text);\n  return subject ? { subject, body: text } : line ? { subject: line[1], body: line[2].trim() } : { subject: '', body: text };\n}\nconst draftIn = m => new RegExp(`^\\\\*\\\\*${DRAFT}\\\\*\\\\*[^\\\\n]*\\\\n\\\\n---\\\\n\\\\n([\\\\s\\\\S]+?)\\\\n\\\\n---\\\\n\\\\n`).exec(m.content ?? '')?.[1] ?? null;\n\nconst WHY = { legal: 'legal threat or authority', money_dispute: 'dispute about money', personal_data: 'request about stored personal data', health: 'health question', injection: 'text that tries to instruct the AI', other_language: 'language we do not write in', no_article: 'no help page answers this', claim_check: 'the draft said something the help pages do not support', model_error: 'the AI did not answer' };\nconst RISK = ['legal', 'money_dispute', 'personal_data', 'health'];\nfunction noteFor(r) {\n  const why = r?.why ?? 'model_error', draft = r?.route === 'draft', urgency = r?.urgency ?? 'normal';\n  const topic = String(!draft && RISK.includes(why) ? why : r?.category ?? 'other').replace('_', '-');\n  const head = `${topic.replace('-', ' ')}, ${urgency} urgency`, priority = { high: 'urgent', normal: 'medium', low: 'low' }[urgency] ?? 'medium';\n  if (draft) return { topic, status: 'ai-draft', priority, note: `**${DRAFT}** (${r.used.join(', ')}) · ${head}\\n\\n---\\n\\n${r.reply}\\n\\n---\\n\\nWrite a private note with only \"ok\" to send it, or send your own reply.` };\n  return { topic, status: 'needs-person', priority, note: `**A person must answer this:** ${WHY[why] ?? why}. · ${head}` + (r?.problems?.length ? `\\n\\n${r.problems.join('\\n')}` : '') };\n}\n\n// The input of \"Improve help pages\": the email, what the AI wrote and what the agent sent, if that was after \"since\" (seconds).\nfunction correctionIn(messages, since = 0) {\n  const list = [...messages].sort((a, b) => a.id - b.id);\n  const sent = list.findLastIndex((m, i) => publicReply(m) && whatHappened(list, m.id)?.action === 'corrected' && m.created_at >= since);\n  if (sent < 0) return null;\n  const mail = list.slice(0, sent).findLast(incoming), note = list.slice(0, sent).findLast(m => m.private && isBot(m.sender));\n  return mail ? { ...readEmail(mail), draft: draftIn(note) ?? 'no draft', correction: list[sent].content } : null;\n}\n\nreturn run();"
+   }
+  },
+  {
+   "id": "label-approved",
+   "name": "Label approved",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1848,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Which conversation').first().json.api }}/labels",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ labels: $json.labels }) }}",
+    "options": {
+     "timeout": 15000
+    }
+   },
+   "retryOnFail": false
+  },
+  {
+   "id": "now-corrected",
+   "name": "Now corrected",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1408,
+    240
+   ],
+   "parameters": {
+    "jsCode": "// ---- this step ----\nconst run = () => {\nreturn [{ json: { labels: withStatus($json.labels, 'corrected') } }];\n};\n\n// ---- shared functions, from src/ ----\n// Decisions of the \"Chatwoot inbox\" workflow. The AI writes its drafts as a Chatwoot user called \"AI drafts\".\nconst isBot = s => s?.type === 'user' && s.name === 'AI drafts';\nconst DRAFT = 'Draft reply from the help pages', STATUS = ['ai-draft', 'needs-person', 'approved', 'corrected'];\nconst incoming = m => m.message_type === 0 && !m.private, publicReply = m => m.message_type === 1 && !m.private;\nconst saysOk = m => m.private && m.sender?.type === 'user' && !isBot(m.sender) && /^\\s*ok[.!]?\\s*$/i.test(m.content ?? '');\n\n// Chatwoot replaces the whole label list, so the labels of the team are always sent along.\nconst withStatus = (labels, status, topic) => [...new Set([...(labels ?? []).filter(l => !STATUS.includes(l)), ...(topic ? [topic] : []), status])];\n\n// The event only says which message to look at. What happens is decided from the conversation as Chatwoot has it,\n// so an invented event cannot send anything.\nfunction whatHappened(messages, id) {\n  const list = [...messages].sort((a, b) => a.id - b.id), at = list.findIndex(m => m.id === id), m = list[at];\n  if (!m) return null;\n  if (incoming(m) && m.content?.trim()) return list.slice(at + 1).some(incoming) ? null : { action: 'draft', ...readEmail(m) };\n  const note = list.slice(0, at).findLastIndex(x => x.private && isBot(x.sender));\n  // A draft counts only until the customer writes again or somebody replies.\n  if (note < 0 || list.slice(note + 1, at).some(x => incoming(x) || publicReply(x))) return null;\n  if (saysOk(m)) { const reply = draftIn(list[note]); return reply && !list.slice(at + 1).some(x => incoming(x) || publicReply(x)) ? { action: 'approve', reply } : null; }\n  // Answering an email that was left for a person is not a correction.\n  return draftIn(list[note]) && publicReply(m) && m.sender?.type === 'user' && !isBot(m.sender) ? { action: 'corrected' } : null;\n}\n\n// The subject comes from the email itself, or from a first line like \"**Subject**\".\nfunction readEmail(m) {\n  const text = m.content.trim(), subject = m.content_attributes?.email?.subject, line = /^\\*\\*(.*?)\\*\\*\\s*\\n([\\s\\S]*)$/.exec(text);\n  return subject ? { subject, body: text } : line ? { subject: line[1], body: line[2].trim() } : { subject: '', body: text };\n}\nconst draftIn = m => new RegExp(`^\\\\*\\\\*${DRAFT}\\\\*\\\\*[^\\\\n]*\\\\n\\\\n---\\\\n\\\\n([\\\\s\\\\S]+?)\\\\n\\\\n---\\\\n\\\\n`).exec(m.content ?? '')?.[1] ?? null;\n\nconst WHY = { legal: 'legal threat or authority', money_dispute: 'dispute about money', personal_data: 'request about stored personal data', health: 'health question', injection: 'text that tries to instruct the AI', other_language: 'language we do not write in', no_article: 'no help page answers this', claim_check: 'the draft said something the help pages do not support', model_error: 'the AI did not answer' };\nconst RISK = ['legal', 'money_dispute', 'personal_data', 'health'];\nfunction noteFor(r) {\n  const why = r?.why ?? 'model_error', draft = r?.route === 'draft', urgency = r?.urgency ?? 'normal';\n  const topic = String(!draft && RISK.includes(why) ? why : r?.category ?? 'other').replace('_', '-');\n  const head = `${topic.replace('-', ' ')}, ${urgency} urgency`, priority = { high: 'urgent', normal: 'medium', low: 'low' }[urgency] ?? 'medium';\n  if (draft) return { topic, status: 'ai-draft', priority, note: `**${DRAFT}** (${r.used.join(', ')}) · ${head}\\n\\n---\\n\\n${r.reply}\\n\\n---\\n\\nWrite a private note with only \"ok\" to send it, or send your own reply.` };\n  return { topic, status: 'needs-person', priority, note: `**A person must answer this:** ${WHY[why] ?? why}. · ${head}` + (r?.problems?.length ? `\\n\\n${r.problems.join('\\n')}` : '') };\n}\n\n// The input of \"Improve help pages\": the email, what the AI wrote and what the agent sent, if that was after \"since\" (seconds).\nfunction correctionIn(messages, since = 0) {\n  const list = [...messages].sort((a, b) => a.id - b.id);\n  const sent = list.findLastIndex((m, i) => publicReply(m) && whatHappened(list, m.id)?.action === 'corrected' && m.created_at >= since);\n  if (sent < 0) return null;\n  const mail = list.slice(0, sent).findLast(incoming), note = list.slice(0, sent).findLast(m => m.private && isBot(m.sender));\n  return mail ? { ...readEmail(mail), draft: draftIn(note) ?? 'no draft', correction: list[sent].content } : null;\n}\n\nreturn run();"
+   }
+  },
+  {
+   "id": "label-corrected",
+   "name": "Label corrected",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1628,
+    240
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $('Which conversation').first().json.api }}/labels",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ labels: $json.labels }) }}",
+    "options": {
+     "timeout": 15000
+    }
+   },
+   "retryOnFail": false
+  },
+  {
+   "id": "start",
+   "name": "Start",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    0,
+    -580
+   ],
+   "parameters": {
+    "width": 900,
+    "height": 480,
+    "content": "## Chatwoot inbox\nPuts each AI reply into Chatwoot as a private note. The customer sees nothing until an agent approves.\n\n- **Agent writes \"ok\"** as a private note: the reply is sent.\n- **Agent sends an own reply:** the conversation gets the label *corrected*, and **Improve help pages** learns from it.\n- **Customer writes again first:** the old draft is no longer sent.\n\n### Setup\n1. In Chatwoot, add an agent called *AI drafts* and add it to your inbox. Put its access token into a Header Auth credential with the name `api_access_token`, and choose it in the Chatwoot nodes.\n2. Publish your **Support inbox** workflow and choose it in the node **Support inbox**. Set the address in **Your Chatwoot**.\n3. Publish this workflow. In Chatwoot, add a webhook for *Message created* with the address of **Chatwoot event**."
+   }
+  }
+ ],
+ "connections": {
+  "Chatwoot event": {
+   "main": [
+    [
+     {
+      "node": "Your Chatwoot",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Your Chatwoot": {
+   "main": [
+    [
+     {
+      "node": "Which conversation",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Which conversation": {
+   "main": [
+    [
+     {
+      "node": "Read conversation",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read conversation": {
+   "main": [
+    [
+     {
+      "node": "What happened",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "What happened": {
+   "main": [
+    [
+     {
+      "node": "Which way",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Which way": {
+   "main": [
+    [
+     {
+      "node": "Support inbox",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Send the reply",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Now corrected",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Support inbox": {
+   "main": [
+    [
+     {
+      "node": "Write the note",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Write the note": {
+   "main": [
+    [
+     {
+      "node": "Add private note",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Add private note": {
+   "main": [
+    [
+     {
+      "node": "Set labels",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Set labels": {
+   "main": [
+    [
+     {
+      "node": "Set priority",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send the reply": {
+   "main": [
+    [
+     {
+      "node": "Now approved",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Now approved": {
+   "main": [
+    [
+     {
+      "node": "Label approved",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Now corrected": {
+   "main": [
+    [
+     {
+      "node": "Label corrected",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ },
+ "pinData": {}
+}

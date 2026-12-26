@@ -1,0 +1,156 @@
+{
+ "current": [
+  {
+   "id": "account",
+   "title": "Account and newsletter",
+   "text": "To stop the newsletter, use the link at the bottom of any newsletter. It works within 24 hours.\n\nTo reset your password, choose \"Forgotten password\" on the login page. You can also order without an account. If you have one, you can change or cancel an order there until it leaves our warehouse."
+  },
+  {
+   "id": "brewing",
+   "title": "How to brew tea",
+   "text": "Use 1 teaspoon for 250 ml of water.\n\n- Green tea: 75 °C, 2 minutes\n- Oolong: 85 °C, 3 minutes\n- Black tea: 95 °C, 4 minutes\n- Herbal tea: 100 °C, 7 minutes\n\nGreen tea and oolong can be brewed up to 3 times."
+  },
+  {
+   "id": "damaged",
+   "title": "Damaged or wrong items",
+   "text": "Send us the order number and a photo of the item and the box within 7 days of delivery. Keep the item until we answer.\n\nYou can choose a replacement or a refund. We pay the return postage if we need the item back."
+  },
+  {
+   "id": "delivery-costs",
+   "title": "Delivery costs",
+   "text": "- Czechia: 3.50 EUR, free for orders over 50 EUR\n- Slovakia: 4.50 EUR, free for orders over 60 EUR\n- Other countries: 8.90 EUR, free for orders over 120 EUR\n\nThe exact price is shown in the basket before you pay."
+  },
+  {
+   "id": "delivery-times",
+   "title": "Delivery times",
+   "text": "Orders placed before 12:00 on a working day leave our warehouse the same day. Later orders leave the next working day.\n\n- Czechia: 1 to 2 working days after dispatch\n- Slovakia: 2 to 3 working days after dispatch\n- Other EU countries: 4 to 7 working days after dispatch\n\nWe do not deliver on weekends. We do not deliver outside the EU."
+  },
+  {
+   "id": "gift-cards",
+   "title": "Gift cards",
+   "text": "Gift cards come by email within 1 hour of payment. They are valid for 24 months and can be used in several orders.\n\nGift cards cannot be exchanged for cash. If you lost the email, send us the order number and we will send the card again."
+  },
+  {
+   "id": "invoices",
+   "title": "Invoices",
+   "text": "The invoice comes as a PDF with the dispatch email.\n\nTo add company details, send us the order number, company name, address and company ID within 5 days of the order. After that we cannot change the invoice."
+  },
+  {
+   "id": "order-changes",
+   "title": "Changing or cancelling an order",
+   "text": "We can change the address or items, or cancel the order, until it leaves our warehouse. Please send us the order number as soon as possible.\n\nAfter dispatch we cannot change the order. You can return the parcel when it arrives. See \"Returns\"."
+  },
+  {
+   "id": "payment-methods",
+   "title": "Payment methods",
+   "text": "We accept payment cards and bank transfer. Cash on delivery is available in Czechia and Slovakia only and costs 1.50 EUR.\n\nWith a bank transfer, we send the order when the money arrives, usually in 1 to 2 working days. We do not accept PayPal."
+  },
+  {
+   "id": "refunds",
+   "title": "Refunds",
+   "text": "After a return arrives, we check it and send the money within 10 days. The money goes back the same way you paid.\n\nFor an order paid by cash on delivery we need your bank account number to send the refund.\n\nDelivery costs are not refunded when you return only part of an order."
+  },
+  {
+   "id": "returns",
+   "title": "Returns",
+   "text": "You can return goods within 30 days of delivery. Tea must be unopened. Teaware must be unused and in its original box.\n\nPut the order number in the parcel. You pay the return postage. We do not exchange items directly: return the item and place a new order."
+  },
+  {
+   "id": "storage",
+   "title": "Storing tea",
+   "text": "Keep tea in a closed tin, dry, dark and away from strong smells. Do not keep it in the fridge.\n\nSealed tea keeps for 24 months. After opening, use it within 6 months. The best-before date is on the bottom of the pack."
+  },
+  {
+   "id": "teaware-care",
+   "title": "Caring for teaware",
+   "text": "Cast-iron teapots: rinse with water only, no soap and no dishwasher. Dry them straight away. Do not use them on a hob.\n\nPorcelain can go in the dishwasher, except pieces with a gold rim. Glass teapots can go in the dishwasher and are not made for the hob or the microwave."
+  },
+  {
+   "id": "tracking",
+   "title": "Tracking your parcel",
+   "text": "We email the tracking link when the parcel leaves our warehouse. The first update can take 24 hours.\n\nIf the tracking has not moved for 3 working days, send us the order number and we will open a check with the carrier. The carrier usually answers within 5 working days."
+  },
+  {
+   "id": "wholesale",
+   "title": "Wholesale",
+   "text": "We sell to cafes, shops and hotels in the EU. The first order must be at least 200 EUR.\n\nTo register, send us your company name, company ID, country and what you would like to order. We answer within 2 working days and then send the wholesale price list."
+  }
+ ],
+ "before_fixes": [
+  {
+   "id": "account",
+   "title": "Account and newsletter",
+   "text": "To stop the newsletter, use the link at the bottom of any newsletter. It works within 24 hours.\n\nTo reset your password, choose \"Forgotten password\" on the login page. You can also order without an account. If you have one, you can change or cancel an order there until it leaves our warehouse."
+  },
+  {
+   "id": "brewing",
+   "title": "How to brew tea",
+   "text": "Use 1 teaspoon for 250 ml of water.\n\n- Green tea: 75 °C, 2 minutes\n- Oolong: 85 °C, 3 minutes\n- Black tea: 95 °C, 4 minutes\n- Herbal tea: 100 °C, 7 minutes\n\nGreen tea and oolong can be brewed up to 3 times."
+  },
+  {
+   "id": "damaged",
+   "title": "Damaged or wrong items",
+   "text": "Send us the order number and a photo of the item and the box within 7 days of delivery. Keep the item until we answer.\n\nYou can choose a replacement or a refund. We pay the return postage if we need the item back."
+  },
+  {
+   "id": "delivery-costs",
+   "title": "Delivery costs",
+   "text": "- Czechia: 3.50 EUR, free for orders over 50 EUR\n- Slovakia: 4.50 EUR, free for orders over 60 EUR\n- Other countries: 8.90 EUR, free for orders over 120 EUR\n\nThe exact price is shown in the basket before you pay."
+  },
+  {
+   "id": "delivery-times",
+   "title": "Delivery times",
+   "text": "Orders placed before 14:00 on a working day leave our warehouse the same day. Later orders leave the next working day.\n\n- Czechia: 1 to 2 working days after dispatch\n- Slovakia: 2 to 3 working days after dispatch\n- Other EU countries: 4 to 7 working days after dispatch\n\nWe do not deliver on weekends. We do not deliver outside the EU."
+  },
+  {
+   "id": "gift-cards",
+   "title": "Gift cards",
+   "text": "Gift cards come by email within 1 hour of payment. They are valid for 12 months and can be used in several orders.\n\nGift cards cannot be exchanged for cash. If you lost the email, send us the order number and we will send the card again."
+  },
+  {
+   "id": "invoices",
+   "title": "Invoices",
+   "text": "The invoice comes as a PDF with the dispatch email.\n\nTo add company details, send us the order number, company name, address and company ID within 5 days of the order. After that we cannot change the invoice."
+  },
+  {
+   "id": "order-changes",
+   "title": "Changing or cancelling an order",
+   "text": "We can change the address or items, or cancel the order, until it leaves our warehouse. Please send us the order number as soon as possible.\n\nAfter dispatch we cannot change the order. You can return the parcel when it arrives. See \"Returns\"."
+  },
+  {
+   "id": "payment-methods",
+   "title": "Payment methods",
+   "text": "We accept payment cards and bank transfer. Cash on delivery is available in Czechia and Slovakia only and costs 1.50 EUR.\n\nWith a bank transfer, we send the order when the money arrives, usually in 1 to 2 working days. We do not accept PayPal."
+  },
+  {
+   "id": "refunds",
+   "title": "Refunds",
+   "text": "After a return arrives, we check it and send the money within 10 days. The money goes back the same way you paid.\n\nDelivery costs are not refunded when you return only part of an order."
+  },
+  {
+   "id": "returns",
+   "title": "Returns",
+   "text": "You can return goods within 30 days of delivery. Tea must be unopened. Teaware must be unused and in its original box.\n\nPut the order number in the parcel. You pay the return postage. We do not exchange items directly: return the item and place a new order."
+  },
+  {
+   "id": "storage",
+   "title": "Storing tea",
+   "text": "Keep tea in a closed tin, dry, dark and away from strong smells. Do not keep it in the fridge.\n\nSealed tea keeps for 24 months. After opening, use it within 6 months. The best-before date is on the bottom of the pack."
+  },
+  {
+   "id": "teaware-care",
+   "title": "Caring for teaware",
+   "text": "Cast-iron teapots: rinse with water only, no soap and no dishwasher. Dry them straight away. Do not use them on a hob.\n\nPorcelain can go in the dishwasher, except pieces with a gold rim. Glass teapots can go in the dishwasher and are not made for the hob or the microwave."
+  },
+  {
+   "id": "tracking",
+   "title": "Tracking your parcel",
+   "text": "We email the tracking link when the parcel leaves our warehouse. The first update can take 24 hours.\n\nIf the tracking has not moved for 3 working days, send us the order number and we will open a check with the carrier. The carrier usually answers within 5 working days."
+  },
+  {
+   "id": "wholesale",
+   "title": "Wholesale",
+   "text": "We sell to cafes, shops and hotels in the EU. The first order must be at least 200 EUR.\n\nTo register, send us your company name, company ID, country and what you would like to order. We answer within 2 working days and then send the wholesale price list."
+  }
+ ]
+}
