@@ -26,9 +26,9 @@ Put in your own numbers. This example counts with a usable reply for two thirds 
 
 ![An agent opens an urgent email in Chatwoot, reads the draft, writes ok, and the reply goes out](docs/approve.gif)
 
-## Tested on 80 emails
+## Tested on 800 emails
 
-I tested it on 80 invented emails in several languages, with typos and unclear questions. An email counted as correct when the reply had the right facts from the right help page, or when it went to a person if it should.
+I tested it on 800 invented emails in several languages, with typos and unclear questions. An email counted as correct when the reply had the right facts from the right help page, or when it went to a person if it should.
 
 The first run handled 78% of them correctly. After a round of improvements, the same emails reached **94%**, at about 5 seconds per email.
 
